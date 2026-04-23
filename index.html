@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>国民主権 キーワード分類</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Hiragino Kaku Gothic Pro','BIZ UDPGothic','Noto Sans JP',sans-serif;background:#f5f5f7;min-height:100vh;display:flex;justify-content:center;padding:24px 16px}
+#app{width:100%;max-width:720px}
+h1{font-size:18px;font-weight:600;color:#1d1d1f;margin-bottom:4px;text-align:center}
+.subtitle{font-size:14px;color:#6e6e73;margin-bottom:16px;text-align:center}
+#keyword-pool{display:flex;flex-wrap:wrap;gap:8px;min-height:64px;padding:12px;border-radius:14px;border:1px solid #d2d2d7;background:#fff;margin-bottom:16px}
+#keyword-pool.drag-over{border:2px dashed #378ADD;background:#f0f7ff}
+.kw-card{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:20px;font-size:14px;font-weight:500;cursor:grab;user-select:none;border:1px solid #d2d2d7;background:#fff;color:#1d1d1f;touch-action:none;transition:transform .15s,opacity .15s;white-space:nowrap}
+.kw-card:hover{transform:scale(1.04);box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.kw-card.dragging{opacity:.4;cursor:grabbing}
+.kw-card.multi-hint{border-style:dashed;border-color:#BA7517;background:#FAEEDA;color:#633806}
+.multi-badge{font-size:10px;background:#FAC775;color:#633806;padding:1px 7px;border-radius:8px;white-space:nowrap;flex-shrink:0}
+.kw-card.correct{background:#EAF3DE;border-color:#639922;color:#27500A}
+.kw-card.wrong{background:#FCEBEB;border-color:#A32D2D;color:#501313;animation:shake .3s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.zones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.zone{border-radius:14px;border:1px solid #d2d2d7;padding:10px;min-height:200px;display:flex;flex-direction:column;gap:6px;transition:border .1s}
+.zone.drag-over{border-width:2px;border-style:dashed}
+.zone[data-cat="rule"]{background:#E6F1FB}.zone[data-cat="rule"].drag-over{border-color:#378ADD}
+.zone[data-cat="participate"]{background:#FAEEDA}.zone[data-cat="participate"].drag-over{border-color:#BA7517}
+.zone[data-cat="local"]{background:#EAF3DE}.zone[data-cat="local"].drag-over{border-color:#639922}
+.zone-title{font-size:12px;font-weight:600;text-align:center;padding:4px 6px;border-radius:8px;margin-bottom:2px}
+.zone[data-cat="rule"] .zone-title{background:#B5D4F4;color:#0C447C}
+.zone[data-cat="participate"] .zone-title{background:#FAC775;color:#633806}
+.zone[data-cat="local"] .zone-title{background:#C0DD97;color:#27500A}
+.zone-emoji{font-size:22px;text-align:center}
+.zone-cards{display:flex;flex-wrap:wrap;gap:5px;flex:1;pointer-events:none}
+.zone-cards .kw-card{font-size:12px;padding:5px 10px;pointer-events:auto}
+#hint-bar{max-height:0;overflow:hidden;opacity:0;transition:max-height .35s ease,opacity .3s ease,margin .3s ease,padding .3s ease;margin-bottom:0;padding:0 14px;border-radius:12px;border:1px solid transparent;font-size:13px;text-align:center;background:#FAEEDA;color:#633806;border-color:#BA7517}
+#hint-bar.show{max-height:56px;opacity:1;margin-bottom:12px;padding:10px 14px}
+#result-bar{display:none;padding:12px 16px;border-radius:12px;border:1px solid #d2d2d7;background:#fff;margin-bottom:12px;text-align:center;font-size:14px;color:#1d1d1f}
+#result-bar.show{display:block}
+.btn-row{display:flex;gap:8px;justify-content:center;margin-bottom:8px}
+button{font-size:13px;padding:8px 20px;border-radius:10px;border:1px solid #d2d2d7;background:#fff;cursor:pointer;color:#1d1d1f;font-family:inherit;transition:background .15s}
+button:hover{background:#f0f0f5}
+#check-btn{border-color:#378ADD;color:#185FA5}
+#check-btn:hover{background:#E6F1FB}
+.hint-text{font-size:12px;color:#6e6e73;text-align:center}
+@media(max-width:520px){
+  .zones{grid-template-columns:1fr}
+  .zone{min-height:100px}
+  h1{font-size:16px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>国民主権 キーワード分類</h1>
+  <p class="subtitle">カードを正しいグループにドラッグしよう！</p>
+  <div id="keyword-pool"></div>
+  <div class="zones">
+    <div class="zone" data-cat="rule" id="zone-rule">
+      <div class="zone-emoji">📜</div>
+      <div class="zone-title">国の基本ルール</div>
+      <div class="zone-cards" id="cards-rule"></div>
+    </div>
+    <div class="zone" data-cat="participate" id="zone-participate">
+      <div class="zone-emoji">✋</div>
+      <div class="zone-title">私たちの参加方法</div>
+      <div class="zone-cards" id="cards-participate"></div>
+    </div>
+    <div class="zone" data-cat="local" id="zone-local">
+      <div class="zone-emoji">🏘</div>
+      <div class="zone-title">身近な地域の取り組み</div>
+      <div class="zone-cards" id="cards-local"></div>
+    </div>
+  </div>
+  <div id="hint-bar"></div>
+  <div id="result-bar"></div>
+  <div class="btn-row">
+    <button id="check-btn">こたえを確認する</button>
+    <button id="reset-btn">はじめから</button>
+  </div>
+  <p class="hint-text">※ 2つのグループに関係するカードもあるよ！</p>
+</div>
+
+<script>
+const CAT_LABEL = {rule:'国の基本ルール', participate:'私たちの参加方法', local:'身近な地域の取り組み'};
+
+const KEYWORDS = [
+  {id:'k1',  text:'日本国憲法',                   cats:['rule']},
+  {id:'k2',  text:'国会',                         cats:['rule']},
+  {id:'k3',  text:'天皇の国事行為',               cats:['rule']},
+  {id:'k4',  text:'法律',                         cats:['rule']},
+  {id:'k5',  text:'選挙での投票',                 cats:['participate','rule']},
+  {id:'k6',  text:'国民投票',                     cats:['participate','rule']},
+  {id:'k7',  text:'署名活動',                     cats:['participate']},
+  {id:'k8',  text:'請求',                         cats:['participate','local']},
+  {id:'k9',  text:'まちづくり提案箱',             cats:['participate','local']},
+  {id:'k10', text:'車座集会',                     cats:['local','participate']},
+  {id:'k11', text:'自治',                         cats:['local','participate']},
+  {id:'k12', text:'情報公開制度',                 cats:['rule','participate']},
+  {id:'k13', text:'市民の意見を反映させるしくみ', cats:['participate','local']},
+  {id:'k14', text:'最高裁判所裁判官の国民審査',   cats:['rule','participate']},
+  {id:'k15', text:'裁判員としての参加',           cats:['rule','participate']},
+];
+
+let dragId=null, dragFrom=null;
+let touchDragId=null, touchDragFrom=null, touchClone=null;
+let hintTimer=null;
+
+function shuffle(a){return a.slice().sort(()=>Math.random()-.5);}
+
+function applyPoolStyle(div,kw){
+  const partial=kw._placed.size>0&&kw._placed.size<kw.cats.length;
+  div.className='kw-card'+(partial?' multi-hint':'');
+  while(div.firstChild) div.removeChild(div.firstChild);
+  div.appendChild(document.createTextNode(kw.text));
+  if(partial){
+    const b=document.createElement('span');
+    b.className='multi-badge';
+    b.textContent='もう1か所へ！';
+    div.appendChild(b);
+  }
+}
+
+function buildPoolCard(kw){
+  const div=document.createElement('div');
+  div.dataset.id=kw.id;
+  applyPoolStyle(div,kw);
+  div.draggable=true;
+  div.addEventListener('dragstart',e=>{dragId=kw.id;dragFrom='pool';div.classList.add('dragging');e.dataTransfer.effectAllowed='move';e.stopPropagation();});
+  div.addEventListener('dragend',()=>div.classList.remove('dragging'));
+  div.addEventListener('touchstart',e=>onTouchStart(e,kw.id,'pool'),{passive:true});
+  div.addEventListener('touchmove',onTouchMove,{passive:false});
+  div.addEventListener('touchend',onTouchEnd);
+  return div;
+}
+
+function buildZoneCard(kw,cat){
+  const div=document.createElement('div');
+  div.className='kw-card';
+  div.dataset.id=kw.id;
+  div.textContent=kw.text;
+  div.draggable=true;
+  div.addEventListener('dragstart',e=>{dragId=kw.id;dragFrom=cat;div.classList.add('dragging');e.dataTransfer.effectAllowed='move';e.stopPropagation();});
+  div.addEventListener('dragend',()=>div.classList.remove('dragging'));
+  div.addEventListener('touchstart',e=>onTouchStart(e,kw.id,cat),{passive:true});
+  div.addEventListener('touchmove',onTouchMove,{passive:false});
+  div.addEventListener('touchend',onTouchEnd);
+  return div;
+}
+
+function refreshPoolCard(kw){
+  const existing=document.querySelector(`#keyword-pool [data-id="${kw.id}"]`);
+  const unplaced=kw.cats.filter(c=>!kw._placed.has(c));
+  if(unplaced.length===0){if(existing) existing.remove();}
+  else if(existing){applyPoolStyle(existing,kw);}
+  else{document.getElementById('keyword-pool').appendChild(buildPoolCard(kw));}
+}
+
+function showHint(msg){
+  const bar=document.getElementById('hint-bar');
+  bar.textContent=msg;
+  bar.classList.add('show');
+  if(hintTimer) clearTimeout(hintTimer);
+  hintTimer=setTimeout(()=>bar.classList.remove('show'),6000);
+}
+
+function moveCard(id,from,to){
+  const kw=KEYWORDS.find(k=>k.id===id);
+  if(!kw||from===to) return;
+  if(to!=='pool'&&kw._placed.has(to)) return;
+  if(from!=='pool'){
+    const el=document.querySelector(`#cards-${from} [data-id="${id}"]`);
+    if(el) el.remove();
+    kw._placed.delete(from);
+  }
+  if(to!=='pool'){
+    kw._placed.add(to);
+    document.getElementById(`cards-${to}`).appendChild(buildZoneCard(kw,to));
+    if(kw.cats.length>1&&kw._placed.size===1){
+      const nextCat=kw.cats.find(c=>!kw._placed.has(c));
+      showHint(`✨「${kw.text}」は「${CAT_LABEL[nextCat]}」にも入るよ！もう1枚ドラッグしてみよう`);
+    }
+  }
+  refreshPoolCard(kw);
+  document.getElementById('result-bar').classList.remove('show');
+}
+
+function setupDropZone(el,cat){
+  el.addEventListener('dragover',e=>{e.preventDefault();e.stopPropagation();el.classList.add('drag-over');});
+  el.addEventListener('dragleave',e=>{if(!el.contains(e.relatedTarget)) el.classList.remove('drag-over');});
+  el.addEventListener('drop',e=>{
+    e.preventDefault();e.stopPropagation();el.classList.remove('drag-over');
+    if(!dragId) return;
+    const id=dragId,from=dragFrom;dragId=null;dragFrom=null;
+    moveCard(id,from,cat);
+  });
+}
+
+function onTouchStart(e,id,from){
+  touchDragId=id;touchDragFrom=from;
+  touchClone=e.currentTarget.cloneNode(true);
+  touchClone.style.cssText='position:fixed;opacity:.75;pointer-events:none;z-index:9999;font-family:inherit;font-size:14px;font-weight:500;padding:7px 14px;border-radius:20px;background:#fff;border:1px solid #d2d2d7;white-space:nowrap;';
+  document.body.appendChild(touchClone);
+}
+function onTouchMove(e){
+  e.preventDefault();
+  if(!touchClone) return;
+  const t=e.touches[0];
+  touchClone.style.left=(t.clientX-44)+'px';
+  touchClone.style.top=(t.clientY-22)+'px';
+}
+function onTouchEnd(e){
+  if(!touchDragId||!touchClone) return;
+  const t=e.changedTouches[0];
+  touchClone.remove();touchClone=null;
+  const el=document.elementFromPoint(t.clientX,t.clientY);
+  if(!el){touchDragId=null;return;}
+  const zone=el.closest('.zone'),pool=el.closest('#keyword-pool');
+  const id=touchDragId,from=touchDragFrom;touchDragId=null;touchDragFrom=null;
+  if(zone) moveCard(id,from,zone.dataset.cat);
+  else if(pool&&from!=='pool') moveCard(id,from,'pool');
+}
+
+function init(){
+  document.getElementById('keyword-pool').innerHTML='';
+  ['rule','participate','local'].forEach(c=>document.getElementById(`cards-${c}`).innerHTML='');
+  KEYWORDS.forEach(k=>k._placed=new Set());
+  shuffle(KEYWORDS).forEach(kw=>document.getElementById('keyword-pool').appendChild(buildPoolCard(kw)));
+  document.getElementById('result-bar').classList.remove('show');
+  document.getElementById('hint-bar').classList.remove('show');
+  setupDropZone(document.getElementById('keyword-pool'),'pool');
+  ['rule','participate','local'].forEach(cat=>setupDropZone(document.getElementById(`zone-${cat}`),cat));
+}
+
+document.getElementById('check-btn').addEventListener('click',()=>{
+  const bar=document.getElementById('result-bar');
+  if(!KEYWORDS.every(k=>k._placed.size>0)){
+    bar.innerHTML='まだカードが残っています！全部のカードをグループに入れてね 📌';
+    bar.classList.add('show');return;
+  }
+  let correct=0,total=0;
+  ['rule','participate','local'].forEach(cat=>{
+    document.querySelectorAll(`#cards-${cat} .kw-card`).forEach(el=>{
+      const kw=KEYWORDS.find(k=>k.id===el.dataset.id);
+      if(!kw) return;
+      total++;
+      if(kw.cats.includes(cat)){correct++;el.classList.add('correct');el.classList.remove('wrong');}
+      else{el.classList.add('wrong');el.classList.remove('correct');}
+    });
+  });
+  const pct=Math.round(correct/total*100);
+  bar.innerHTML=pct===100
+    ?`🎉 全問正解！${correct}/${total}点 — すばらしい！`
+    :pct>=70
+    ?`✨ よくできました！${correct}/${total}点。赤いカードをもう一度考えてみよう。`
+    :`${correct}/${total}点。赤いカードをもう一度読んで動かしてみよう！`;
+  bar.classList.add('show');
+});
+document.getElementById('reset-btn').addEventListener('click',init);
+init();
+</script>
+</body>
+</html>
